@@ -1,0 +1,30 @@
+build:
+  maxIssues: 0
+
+config:
+  validation: true
+  warningsAsErrors: false
+
+complexity:
+  LongMethod:
+    active: true
+    threshold: 80
+  TooManyFunctions:
+    active: true
+    # LuaState and LuaValue are public API facades that intentionally expose
+    # many small functions, so keep the limits above their current counts.
+    thresholdInFiles: 20
+    thresholdInClasses: 35
+    thresholdInInterfaces: 20
+    thresholdInObjects: 20
+    thresholdInEnums: 10
+    ignoreDeprecated: false
+    ignorePrivate: false
+    ignoreOverridden: false
+
+style:
+  MagicNumber:
+    active: true
+    # Lua C API stack indices (absolute 1..n and relative -2/-3) are idiomatic
+    # in this binding and should not be reported as magic numbers.
+    ignoreNumbers: ['-1', '0', '1', '2', '-2', '-3']

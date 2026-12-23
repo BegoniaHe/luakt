@@ -1,0 +1,100 @@
+plugins {
+    id 'com.android.library'
+    id 'org.jetbrains.kotlin.android'
+    id 'org.jlleitschuh.gradle.ktlint'
+    id 'io.gitlab.arturbosch.detekt'
+}
+
+group = rootProject.group
+version = rootProject.version
+
+android {
+    namespace = 'io.github.begoniahe.luakt'
+    compileSdk = 36
+
+    defaultConfig {
+        minSdk = 31
+
+        ndk {
+            abiFilters 'arm64-v8a', 'x86_64'
+        }
+
+        consumerProguardFiles 'consumer-rules.pro'
+
+        externalNativeBuild {
+            cmake {
+                arguments '-DANDROID_STL=c++_static'
+            }
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path = 'src/main/cpp/CMakeLists.txt'
+            version = '3.31.6'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = '17'
+    }
+
+    buildFeatures {
+        buildConfig = false
+    }
+
+    lint {
+        abortOnError = true
+        warningsAsErrors = true
+        checkReleaseBuilds = true
+    }
+}
+
+ktlint {
+    // Formatting rules are configured in the repository .editorconfig.
+    ignoreFailures = false
+}
+
+detekt {
+    buildUponDefaultConfig = true
+    config.setFrom(files("$rootProject.projectDir/config/detekt/detekt.yml"))
+}
+
+configurations {
+    arm64QemuTestJars {
+        canBeConsumed = false
+        canBeResolved = true
+    }
+}
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+    arm64QemuTestJars 'junit:junit:4.13.2'
+}
+
+tasks.register('prepareArm64QemuTest', Sync) {
+    dependsOn 'assembleDebug', 'compileDebugUnitTestKotlin'
+    into layout.buildDirectory.dir('arm64-qemu/classpath')
+    from(layout.buildDirectory.file('intermediates/aar_main_jar/debug/syncDebugLibJars/classes.jar'))
+    from(configurations.debugCompileClasspath)
+    from(configurations.arm64QemuTestJars)
+    from(layout.buildDirectory.dir('tmp/kotlin-classes/debugUnitTest')) {
+        into 'test-classes'
+    }
+}
+
+tasks.register('testArm64Qemu', Exec) {
+    dependsOn 'prepareArm64QemuTest'
+    workingDir rootProject.projectDir
+    commandLine 'wsl.exe', '-d', providers.gradleProperty('luaktWslDistro').orElse('FedoraRawhide').get(),
+            '--', 'bash', 'scripts/test-wsl-arm64.sh'
+}
+
+tasks.named('check') {
+    dependsOn 'ktlintCheck', 'detekt'
+}

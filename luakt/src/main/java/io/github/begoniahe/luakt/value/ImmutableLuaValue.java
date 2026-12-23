@@ -1,0 +1,289 @@
+/*
+ * Copyright (C) 2022 the original author or authors.
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+
+package io.github.begoniahe.luakt.value;
+import io.github.begoniahe.luakt.Lua;
+
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+
+/**
+ * Basic {@link LuaValue} implementation wrapping immutable values
+ * @param <T> the value type
+ */
+public abstract class ImmutableLuaValue<T extends Object> extends AbstractLuaValue<Lua> {
+    /**
+     * The wrapped immutable value.
+     */
+    protected final T value;
+
+    /**
+     * Creates a new ImmutableLuaValue.
+     *
+     * @param L the Lua state
+     * @param type the Lua type
+     * @param value the wrapped value
+     */
+    protected ImmutableLuaValue(Lua L, Lua.LuaType type, T value) {
+        super(L, type);
+        this.value = value;
+    }
+
+    @Override
+    public String toString() {
+        if (value == null) {
+            return "nil";
+        }
+        return value.toString();
+    }
+
+    @Override
+    public Object toJavaObject() {
+        return value;
+    }
+
+    /**
+     * Creates a nil Lua value.
+     *
+     * @param L the Lua state
+     * @return a nil Lua value
+     */
+    public static LuaValue NIL(Lua L) {
+        return new ImmutableLuaValue<Void>(L, Lua.LuaType.NIL, null) {
+            @Override
+            public void push(Lua L) {
+                L.pushNil();
+            }
+
+            @Override
+            public boolean toBoolean() {
+                return false;
+            }
+        };
+    }
+
+    private static final class ImmutableBoolean extends ImmutableLuaValue<Boolean> {
+        private ImmutableBoolean(Lua L, Boolean value) {
+            super(L, Lua.LuaType.BOOLEAN, value);
+        }
+
+        @Override
+        public void push(Lua L) {
+            L.push(value);
+        }
+
+        @Override
+        public boolean toBoolean() {
+            return value;
+        }
+    }
+
+    /**
+     * Creates a true boolean Lua value.
+     *
+     * @param L the Lua state
+     * @return a true Lua value
+     */
+    public static LuaValue TRUE(Lua L) {
+        return new ImmutableBoolean(L, true);
+    }
+
+    /**
+     * Creates a false boolean Lua value.
+     *
+     * @param L the Lua state
+     * @return a false Lua value
+     */
+    public static LuaValue FALSE(Lua L) {
+        return new ImmutableBoolean(L, false);
+    }
+
+    private static final class ImmutableNumber extends ImmutableLuaValue<Double> {
+        private ImmutableNumber(Lua L, Double value) {
+            super(L, Lua.LuaType.NUMBER, value);
+        }
+
+        @Override
+        public void push(Lua L) {
+            L.push(value);
+        }
+
+        @Override
+        public double toNumber() {
+            return value;
+        }
+    }
+
+    private static final class ImmutableLong extends ImmutableLuaValue<Long> {
+        private ImmutableLong(Lua L, Long value) {
+            super(L, Lua.LuaType.NUMBER, value);
+        }
+
+        @Override
+        public void push(Lua L) {
+            L.push((long) value);
+        }
+
+        @Override
+        public Object toJavaObject() {
+            return value.doubleValue();
+        }
+
+        @Override
+        public long toInteger() {
+            return value;
+        }
+    }
+
+    private static final class ImmutableString extends ImmutableLuaValue<ByteBuffer> {
+        private String javaString;
+        private ByteBuffer buffer;
+        private byte[] bytes;
+
+        private static ByteBuffer wrap(byte[] bytes) {
+            ByteBuffer buffer = ByteBuffer.allocateDirect(bytes.length);
+            buffer.put(bytes);
+            buffer.flip();
+            return buffer.asReadOnlyBuffer();
+        }
+
+        private ImmutableString(Lua L, String value) {
+            super(L, Lua.LuaType.STRING, null);
+            javaString = value;
+        }
+
+        private ImmutableString(Lua L, ByteBuffer value) {
+            super(L, Lua.LuaType.STRING, null);
+            ByteBuffer view = value.duplicate();
+            view.position(0);
+            buffer = view.isReadOnly() ? view : view.asReadOnlyBuffer();
+        }
+
+        @Override
+        public void push(Lua L) {
+            if (javaString != null) {
+                L.push(javaString);
+            } else {
+                L.push(buffer);
+            }
+        }
+
+        @Override
+        public int length() {
+            if (bytes != null) {
+                return bytes.length;
+            }
+            if (buffer != null) {
+                return buffer.limit();
+            }
+            return bytes().length;
+        }
+
+        @Override
+        public Object toJavaObject() {
+            return toString();
+        }
+
+        @Override
+        public String toString() {
+            if (javaString == null) {
+                javaString = StandardCharsets.UTF_8.decode(buffer.duplicate()).toString();
+            }
+            return javaString;
+        }
+
+        private ByteBuffer buffer() {
+            if (buffer == null) {
+                buffer = wrap(bytes());
+            }
+            return buffer;
+        }
+
+        private byte[] bytes() {
+            if (bytes == null) {
+                if (javaString != null) {
+                    bytes = javaString.getBytes(StandardCharsets.UTF_8);
+                } else {
+                    ByteBuffer duplicate = buffer.duplicate();
+                    byte[] data = new byte[duplicate.remaining()];
+                    duplicate.get(data);
+                    bytes = data;
+                }
+            }
+            return bytes;
+        }
+
+        @Override
+        public ByteBuffer toBuffer() {
+            return buffer().duplicate();
+        }
+    }
+
+    /**
+     * Creates a number Lua value from a double.
+     *
+     * @param L the Lua state
+     * @param n the number value
+     * @return a number Lua value
+     */
+    public static LuaValue NUMBER(Lua L, double n) {
+        return new ImmutableNumber(L, n);
+    }
+
+    /**
+     * Creates a number Lua value from a long.
+     *
+     * @param L the Lua state
+     * @param n the number value
+     * @return a number Lua value
+     */
+    public static LuaValue LONG(Lua L, long n) {
+        return new ImmutableLong(L, n);
+    }
+
+    /**
+     * Creates a string Lua value.
+     *
+     * @param L the Lua state
+     * @param s the string value
+     * @return a string Lua value
+     */
+    public static LuaValue STRING(Lua L, String s) {
+        return new ImmutableString(L, s);
+    }
+
+    /**
+     * Creates a buffer/raw string Lua value.
+     *
+     * @param L the Lua state
+     * @param buffer the byte buffer
+     * @return a buffer Lua value
+     */
+    public static LuaValue BUFFER(Lua L, ByteBuffer buffer) {
+        ByteBuffer source = buffer.duplicate();
+        source.position(0);
+        ByteBuffer directBuffer = ByteBuffer.allocateDirect(source.remaining());
+        directBuffer.put(source);
+        directBuffer.flip();
+        return new ImmutableString(L, directBuffer.asReadOnlyBuffer());
+    }
+}
