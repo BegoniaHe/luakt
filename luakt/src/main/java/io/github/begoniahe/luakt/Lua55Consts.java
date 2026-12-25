@@ -1,8 +1,8 @@
 package io.github.begoniahe.luakt;
 
 /**
- * Lua 5.5 constants mirrored from {@code luasrc/lua-5.5.1/src/lua.h} and
- * {@code luasrc/lua-5.5.1/src/lauxlib.h}.
+ * Lua 5.5 constants mirrored from {@code luasrc/dreamlua/lua.h} and
+ * {@code luasrc/dreamlua/lauxlib.h}.
  */
 public abstract class Lua55Consts {
     public static final String LUA_AUTHORS = "R. Ierusalimschy, L. H. de Figueiredo, W. Celes";

@@ -139,8 +139,9 @@ The library module configures:
 - C++ static STL (`-DANDROID_STL=c++_static`);
 - Java/Kotlin 17 bytecode;
 - `consumerProguardFiles 'consumer-rules.pro'`;
-- CMake library `luakt` (output `libluakt.so`) built from Lua 5.5.1 sources,
-  the generated JNI wrapper and the `jua`/`mod` sources;
+- CMake library `luakt` (output `libluakt.so`) built from dreamlua Lua 5.5.1
+  sources (cloned on demand into `luasrc/dreamlua`), the generated JNI wrapper
+  and the `jua`/`mod` sources;
 - Android linker option `-Wl,-z,max-page-size=16384` for 16 KB page-size
   devices (Android 15+).
 

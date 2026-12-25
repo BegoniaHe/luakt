@@ -4,7 +4,7 @@
 
 最近一次记录的验证（2026-12-23）运行了：
 
-- `:luakt:testArm64Qemu` —— **OK (91 tests)**
+- `:luakt:testArm64Qemu` —— **OK (95 tests)**
 - `:luakt:assembleDebug` 与 `:luakt:assembleRelease` —— **BUILD SUCCESSFUL**
 - `:luakt:lintDebug` 与 `:luakt:ktlintCheck` —— **BUILD SUCCESSFUL**（无告警）
 - `:luakt:detekt` —— **在本环境无法运行**：detekt 1.23.8 会把运行中的 JDK 版本作为 `--jvm-target` 传递，而 JDK 25 会被拒绝；请使用 JDK 17–24 运行
@@ -27,7 +27,9 @@
 
 Windows 下使用 `.\gradlew.bat` 加相同任务。测试任务会用 aarch64 交叉工具链编译 `libluakt.so`，准备 JUnit 类路径，并运行 `luakt/build/arm64-qemu/classpath/test-classes` 中找到的每个 `*Test` 类。
 
-测试任务的预期结果是 JUnit 输出以 `OK (91 tests)` 结尾，且 Gradle 报告 `BUILD SUCCESSFUL`。静态检查必须没有任何问题：Android Lint 配置了 `warningsAsErrors = true`，ktlint 读取 `.editorconfig`（IntelliJ IDEA 代码风格），detekt 读取 `config/detekt/detekt.yml`。`check` 任务依赖 `ktlintCheck` 与 `detekt`，但它还会运行宿主上的 `testDebugUnitTest` 任务，而该任务需要宿主 JVM 上有原生 `luakt` 库，因此在 Windows 宿主上会以 `UnsatisfiedLinkError` 失败；请直接运行上述三个静态检查任务，而不要依赖此处的 `check`。
+Lua 源码不提交进仓库：目录缺失时 CMake 会把 [dreamlua](https://www.gitlink.org.cn/Begonia/dreamlua) 的最新 `master` 克隆到 `luasrc/dreamlua`，`scripts/fetch-luasrc.sh` 则把已有克隆刷新到最新 `master`。配置阶段只有这次克隆和 dreamlua 自带的 PCRE2/zlib 需要网络，之后的构建会复用本地副本。
+
+测试任务的预期结果是 JUnit 输出以 `OK (95 tests)` 结尾，且 Gradle 报告 `BUILD SUCCESSFUL`。静态检查必须没有任何问题：Android Lint 配置了 `warningsAsErrors = true`，ktlint 读取 `.editorconfig`（IntelliJ IDEA 代码风格），detekt 读取 `config/detekt/detekt.yml`。`check` 任务依赖 `ktlintCheck` 与 `detekt`，但它还会运行宿主上的 `testDebugUnitTest` 任务，而该任务需要宿主 JVM 上有原生 `luakt` 库，因此在 Windows 宿主上会以 `UnsatisfiedLinkError` 失败；请直接运行上述三个静态检查任务，而不要依赖此处的 `check`。
 
 ### AAR 检查步骤
 
@@ -66,10 +68,11 @@ javap -verbose -cp <extracted>/classes.jar \
 
 ### A1 —— Lua 5.5.1 运行时一致性
 
-- 内置运行时为官方 Lua 5.5.1：`LUA_RELEASE` 为 `"Lua 5.5.1"`，`_VERSION` 为 `"Lua 5.5"`，版本常量与 5.5.1 一致。
-- 整数/浮点语义、位运算、`<const>`、多返回值、标准库（`string`、`table`、`math`、`utf8`、`os`、`io`、`coroutine`、`debug`、`package`）及基础函数均正常工作。
+- 内置运行时为 dreamlua 的 Lua 5.5.1 分支：`LUA_RELEASE` 为 `"Lua 5.5.1"`，`_VERSION` 为 `"Lua 5.5"`，版本常量与 5.5.1 一致。
+- 整数/浮点语义、位运算、`<const>`、复合赋值（`+=`、`//=`、`..=` 等二元运算符）、多返回值、标准库（`string`、`table`、`math`、`utf8`、`os`、`io`、`coroutine`、`debug`、`package`）及基础函数均正常工作。
+- dreamlua 新增的库在标准库列表中可用，也可通过 `openLibrary` 单独打开：正则表达式（`re`）、base 编码（`base64`）以及压缩与校验和（`zlib`）。
 
-测试：`LuaAcceptanceTest.lua551RuntimeAndStandardLibraries`、`LuaScriptTest.versionConstantsMatchLua551`、`LuaScriptTest.standardLibrariesAreAvailable`、`LuaScriptTest.lua55LanguageFeaturesWork`。
+测试：`LuaAcceptanceTest.lua551RuntimeAndStandardLibraries`、`LuaScriptTest.versionConstantsMatchLua551`、`LuaScriptTest.standardLibrariesAreAvailable`、`LuaScriptTest.lua55LanguageFeaturesWork`、`LuaScriptTest.regularExpressionLibraryMatchesAndReplaces`、`LuaScriptTest.base64LibraryRoundTripsBinaryData`、`LuaScriptTest.zlibLibraryCompressesAndChecksums`、`LuaScriptTest.compoundAssignmentOperatorsWork`。
 
 ### A2 —— 状态生命周期与库选择
 
@@ -156,7 +159,7 @@ javap -verbose -cp <extracted>/classes.jar \
 
 ## 完成定义
 
-1. `:luakt:testArm64Qemu` 报告全部测试通过（当前 91 个）。
+1. `:luakt:testArm64Qemu` 报告全部测试通过（当前 95 个）。
 2. `:luakt:assembleDebug` 与 `:luakt:assembleRelease` 成功。
 3. release AAR 检查符合 A10。
 4. `:luakt:lintDebug`、`:luakt:ktlintCheck` 与 `:luakt:detekt` 报告无问题（A11）。

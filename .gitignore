@@ -94,5 +94,8 @@ __pycache__/
 /scripts/.ipynb_checkpoints/
 /scripts/Untitled.ipynb
 
+# Lua sources cloned from dreamlua by scripts/fetch-luasrc.sh
+/luasrc/
+
 # Random files
 bin/

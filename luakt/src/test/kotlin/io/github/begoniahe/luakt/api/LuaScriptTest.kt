@@ -32,7 +32,10 @@ class LuaScriptTest {
 
     @Test
     fun standardLibrariesAreAvailable() = LuaState.create().use { lua ->
-        for (lib in listOf("string", "table", "math", "utf8", "os", "io", "coroutine", "debug", "package")) {
+        for (lib in listOf(
+            "string", "table", "math", "utf8", "os", "io", "coroutine", "debug", "package",
+            "re", "base64", "zlib",
+        )) {
             assertEquals("library $lib", "table", lua.evalAs<String>("return type($lib)"))
         }
         assertEquals("function", lua.evalAs<String>("return type(print)"))
@@ -40,6 +43,88 @@ class LuaScriptTest {
         assertEquals(5, lua.evalAs<Int>("return utf8.len('héllo')"))
         assertEquals("1, 2, 3", lua.evalAs<String>("return table.concat({1, 2, 3}, ', ')"))
         assertEquals(3, lua.evalAs<Int>("return math.floor(3.9)"))
+    }
+
+    @Test
+    fun regularExpressionLibraryMatchesAndReplaces() = LuaState.create().use { lua ->
+        assertEquals("42", lua.evalAs<String>("return re.match([[(\\d+)]], '42px'):group(1)"))
+        assertTrue(lua.eval("return re.fullmatch([[(\\d+)]], '42px')").isNil)
+        assertEquals("a|b|c", lua.evalAs<String>("return table.concat(re.split(',', 'a,b,c'), '|')"))
+        assertEquals("1|22", lua.evalAs<String>("return table.concat(re.findall([[\\d+]], 'a1b22'), '|')"))
+        assertEquals("a[1]b[22]", lua.evalAs<String>("return re.sub([[(\\d+)]], '[%1]', 'a1b22')"))
+    }
+
+    @Test
+    fun base64LibraryRoundTripsBinaryData() = LuaState.create().use { lua ->
+        assertEquals("Zm9vYmFy", lua.evalAs<String>("return base64.b64encode('foobar')"))
+        assertEquals("foobar", lua.evalAs<String>("return base64.b64decode('Zm9vYmFy')"))
+        assertEquals("666F6F6261", lua.evalAs<String>("return base64.b16encode('fooba')"))
+        assertEquals(
+            true,
+            lua.evalAs<Boolean>(
+                """
+                local raw = '\000\255\251'
+                return base64.b64decode(base64.b64encode(raw)) == raw
+                    and base64.b16decode(base64.b16encode(raw)) == raw
+                    and base64.b32decode(base64.b32encode(raw)) == raw
+                """,
+            ),
+        )
+        assertEquals(
+            true,
+            lua.evalAs<Boolean>(
+                """
+                local encoded = base64.urlsafe_b64encode('\251\255')
+                return encoded:find('[+/]') == nil and base64.urlsafe_b64decode(encoded) == '\251\255'
+                """,
+            ),
+        )
+    }
+
+    @Test
+    fun zlibLibraryCompressesAndChecksums() = LuaState.create().use { lua ->
+        assertEquals(true, lua.evalAs<Boolean>("return type(zlib.VERSION) == 'string' and #zlib.VERSION > 0"))
+        assertEquals(true, lua.evalAs<Boolean>("return zlib.crc32('123456789') == 0xcbf43926"))
+        assertEquals(true, lua.evalAs<Boolean>("return zlib.adler32('123456789') == 0x091e01de"))
+        assertEquals(
+            true,
+            lua.evalAs<Boolean>(
+                """
+                local data = string.rep('lua', 100)
+                local packed = zlib.compress(data)
+                return zlib.decompress(packed) == data and #packed < #data
+                """,
+            ),
+        )
+        assertEquals(true, lua.evalAs<Boolean>("return zlib.gunzip(zlib.gzip('hello')) == 'hello'"))
+        assertEquals(
+            true,
+            lua.evalAs<Boolean>(
+                """
+                local packed = zlib.compress(string.rep('x', 1000))
+                return not pcall(zlib.decompress, packed, { maxsize = 10 })
+                """,
+            ),
+        )
+    }
+
+    @Test
+    fun compoundAssignmentOperatorsWork() = LuaState.create().use { lua ->
+        assertEquals(7, lua.evalAs<Int>("local x = 3; x += 4; return x"))
+        assertEquals(2, lua.evalAs<Int>("local x = 6; x //= 3; return x"))
+        assertEquals("ab", lua.evalAs<String>("local s = 'a'; s ..= 'b'; return s"))
+        assertEquals(
+            151,
+            lua.evalAs<Int>(
+                """
+                local t = { n = 10 }
+                local hits = 0
+                local function key() hits = hits + 1; return 'n' end
+                t[key()] += 5
+                return t.n * 10 + hits
+                """,
+            ),
+        )
     }
 
     @Test
@@ -173,6 +258,10 @@ class LuaScriptTest {
         lua.openLibrary("math")
         assertEquals(4, lua.evalAs<Int>("return math.floor(4.7)"))
         assertTrue(lua.eval("return type").isNil)
+
+        lua.openLibrary("base64")
+        assertEquals("Zm9v", lua.evalAs<String>("return base64.b64encode('foo')"))
+        assertTrue(lua.eval("return re").isNil)
 
         lua.openLibraries()
         assertEquals("table", lua.evalAs<String>("return type(string)"))

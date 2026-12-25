@@ -3,7 +3,9 @@
 A Kotlin-first Lua 5.5 binding for Android, packaged as a local Gradle library
 project (`io.github.begoniahe.luakt`).
 
-`luakt` bundles the official Lua 5.5.1 sources and exposes them through a
+`luakt` bundles the [dreamlua](https://www.gitlink.org.cn/Begonia/dreamlua) Lua
+5.5.1 sources - upstream Lua plus the `re`, `base64` and `zlib` libraries and
+compound assignment operators - and exposes them through a
 compact Kotlin API on top of a Java/JNI core derived from
 [LuaJava](https://github.com/gudzpoz/luajava). Values cross the Kotlin/Lua
 boundary automatically: primitives and strings become native Lua values,
@@ -21,6 +23,13 @@ userdata, and Lua functions can be called from Kotlin (and vice versa).
 The core library depends only on `kotlin-stdlib`. Reflective Java/Kotlin
 interop uses the JVM reflection API; `kotlin-reflect` is not required and no
 coroutine library is pulled in.
+
+Lua sources come from [dreamlua](https://www.gitlink.org.cn/Begonia/dreamlua).
+dreamlua publishes no releases, so `luasrc/` is not versioned: configuring the
+native build clones the latest `master` into `luasrc/dreamlua` when it is
+missing, and [`scripts/fetch-luasrc.sh`](./scripts/fetch-luasrc.sh) (WSL or Git
+Bash) refreshes an existing clone to the latest `master`. dreamlua's vendored
+PCRE2 and zlib are fetched by its own CMake files on first configure.
 
 ## Adding the library
 
@@ -324,7 +333,7 @@ warnings (`warningsAsErrors = true`). Formatting rules live in `.editorconfig`,
 and detekt thresholds in `config/detekt/detekt.yml`. Run Gradle with JDK 17–24
 (JDK 21 recommended); Gradle 8.14 cannot run on JDK 25.
 
-The current suite contains 91 tests across state, conversion, interop, module,
+The current suite contains 95 tests across state, conversion, interop, module,
 coroutine, lifecycle, debug, low-level and end-to-end acceptance scenarios.
 See [docs/en/acceptance.md](docs/en/acceptance.md) for the acceptance baseline
 criteria, the test mapping and the AAR/ABI/16 KB verification steps.
@@ -364,5 +373,6 @@ English guides under `docs/en/`:
 ## License
 
 MIT. Portions derived from LuaJava, LibGDX, gdx-jnigen and Jua are covered by
-their licenses listed in [LICENSE](./LICENSE). Lua 5.5.1 is licensed under the
-MIT license (see `luasrc/lua-5.5.1/README`).
+their licenses listed in [LICENSE](./LICENSE). The Lua sources from dreamlua are
+licensed under the MIT license (see `luasrc/dreamlua/LICENSE`); the vendored
+PCRE2 and zlib dependencies carry their own licenses in `luasrc/dreamlua/3rd/`.

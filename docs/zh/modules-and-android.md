@@ -122,7 +122,7 @@ lua.setModuleLoader { name ->
 - C++ 静态 STL（`-DANDROID_STL=c++_static`）；
 - Java/Kotlin 17 字节码；
 - `consumerProguardFiles 'consumer-rules.pro'`；
-- CMake 库 `luakt`（输出 `libluakt.so`），由 Lua 5.5.1 源码、生成的 JNI 包装以及 `jua`/`mod` 源码构建；
+- CMake 库 `luakt`（输出 `libluakt.so`），由 dreamlua 的 Lua 5.5.1 源码（按需克隆到 `luasrc/dreamlua`）、生成的 JNI 包装以及 `jua`/`mod` 源码构建；
 - 针对 16 KB 页大小设备（Android 15+）的 Android 链接器选项 `-Wl,-z,max-page-size=16384`。
 
 `arm64-v8a` 和 `x86_64` 的 ELF 文件都已验证：其 `LOAD` 段对齐到 `0x4000`；检查命令见[验收基线](acceptance.md)。

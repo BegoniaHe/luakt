@@ -26,6 +26,9 @@ static luaL_Reg allAvailableLibs[] = {
     { "io",        luaopen_io },
     { "os",        luaopen_os },
     { "debug",     luaopen_debug },
+    { "re",        luaopen_re },
+    { "base64",    luaopen_base64 },
+    { "zlib",      luaopen_zlib },
     { NULL,        NULL },
 };
 

@@ -7,7 +7,7 @@ commands succeed.
 
 The latest recorded verification (2026-12-23) ran:
 
-- `:luakt:testArm64Qemu` — **OK (91 tests)**
+- `:luakt:testArm64Qemu` — **OK (95 tests)**
 - `:luakt:assembleDebug` and `:luakt:assembleRelease` — **BUILD SUCCESSFUL**
 - `:luakt:lintDebug` and `:luakt:ktlintCheck` — **BUILD SUCCESSFUL** (no findings)
 - `:luakt:detekt` — **not runnable in this environment**: detekt 1.23.8 forwards
@@ -40,8 +40,15 @@ cross-compiles `libluakt.so` with the aarch64 cross toolchain, prepares the
 JUnit classpath and runs every `*Test` class found in
 `luakt/build/arm64-qemu/classpath/test-classes`.
 
+Lua sources are not committed: CMake clones the latest
+[dreamlua](https://www.gitlink.org.cn/Begonia/dreamlua) `master` into
+`luasrc/dreamlua` when the directory is missing, and
+`scripts/fetch-luasrc.sh` refreshes an existing clone to the latest `master`.
+Configure needs network access only for that clone and for dreamlua's vendored
+PCRE2/zlib; later builds reuse them.
+
 The expected result for the test task is JUnit output ending in
-`OK (91 tests)` and Gradle reporting `BUILD SUCCESSFUL`. Static checks must
+`OK (95 tests)` and Gradle reporting `BUILD SUCCESSFUL`. Static checks must
 report no findings: Android Lint is configured with `warningsAsErrors = true`,
 ktlint reads `.editorconfig` (IntelliJ IDEA code style), and detekt reads
 `config/detekt/detekt.yml`. The `check` task depends on `ktlintCheck` and
@@ -93,16 +100,24 @@ and/or build inspection. Test classes live under
 
 ### A1 — Lua 5.5.1 runtime identity
 
-- The bundled runtime is official Lua 5.5.1: `LUA_RELEASE` is `"Lua 5.5.1"`,
-  `_VERSION` is `"Lua 5.5"`, and version constants match 5.5.1.
-- Integer/float semantics, bitwise operators, `<const>`, multi-return,
-  standard libraries (`string`, `table`, `math`, `utf8`, `os`, `io`,
-  `coroutine`, `debug`, `package`) and base functions work.
+- The bundled runtime is the dreamlua fork of Lua 5.5.1: `LUA_RELEASE` is
+  `"Lua 5.5.1"`, `_VERSION` is `"Lua 5.5"`, and version constants match 5.5.1.
+- Integer/float semantics, bitwise operators, `<const>`, compound assignment
+  (`+=`, `//=`, `..=` and the other binary operators), multi-return, standard
+  libraries (`string`, `table`, `math`, `utf8`, `os`, `io`, `coroutine`,
+  `debug`, `package`) and base functions work.
+- The dreamlua additions work on the standard library list and through
+  `openLibrary`: regular expressions (`re`), base encodings (`base64`) and
+  compression/checksums (`zlib`).
 
 Tests: `LuaAcceptanceTest.lua551RuntimeAndStandardLibraries`,
 `LuaScriptTest.versionConstantsMatchLua551`,
 `LuaScriptTest.standardLibrariesAreAvailable`,
-`LuaScriptTest.lua55LanguageFeaturesWork`.
+`LuaScriptTest.lua55LanguageFeaturesWork`,
+`LuaScriptTest.regularExpressionLibraryMatchesAndReplaces`,
+`LuaScriptTest.base64LibraryRoundTripsBinaryData`,
+`LuaScriptTest.zlibLibraryCompressesAndChecksums`,
+`LuaScriptTest.compoundAssignmentOperatorsWork`.
 
 ### A2 — State lifecycle and library selection
 
@@ -261,7 +276,7 @@ be validated in the consuming app.
 
 ## Definition of done
 
-1. `:luakt:testArm64Qemu` reports all tests passing (currently 91).
+1. `:luakt:testArm64Qemu` reports all tests passing (currently 95).
 2. `:luakt:assembleDebug` and `:luakt:assembleRelease` succeed.
 3. The release AAR inspection matches A10.
 4. `:luakt:lintDebug`, `:luakt:ktlintCheck` and `:luakt:detekt` report no
